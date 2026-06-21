@@ -1,0 +1,12 @@
+{
+  "name": "Turgensai Eco Resort",
+  "description": "A premium luxury online booking platform for Turgensai Eco Resort in Turgen Gorge, Kazakhstan, featuring Yurts, A-frame houses, and authentic Saka baths.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "Booking System",
+    "Admin Dashboard",
+    "Multi-language Support"
+  ]
+}

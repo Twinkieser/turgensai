@@ -1,0 +1,125 @@
+{
+  "entities": {
+    "Accommodation": {
+      "title": "Accommodation",
+      "description": "Represents a type of lodging available at the resort.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["yurt", "a-frame", "tapchan", "bathhouse"] },
+        "category": { "type": "string" },
+        "title": { "type": "object", "description": "Localized titles {en, ru, kz}" },
+        "description": { "type": "object", "description": "Localized descriptions {en, ru, kz}" },
+        "price": { "type": "number" },
+        "capacity": { "type": "number" },
+        "amenities": { "type": "array", "items": { "type": "string" } },
+        "images": { "type": "array", "items": { "type": "string" } },
+        "quantity": { "type": "number" }
+      },
+      "required": ["type", "title", "price", "capacity"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "A public record of a reservation (no PII).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "accommodationId": { "type": "string" },
+        "checkIn": { "type": "string", "format": "date-time" },
+        "checkOut": { "type": "string", "format": "date-time" },
+        "guests": { "type": "number" },
+        "totalPrice": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "cancelled", "paid"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["accommodationId", "checkIn", "checkOut", "totalPrice", "status"]
+    },
+    "BookingPrivate": {
+      "title": "Booking Details",
+      "description": "Sensitive customer information isolated from the public booking record.",
+      "type": "object",
+      "properties": {
+        "customerInfo": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "phone": { "type": "string" },
+            "email": { "type": "string" },
+            "specialRequests": { "type": "string" }
+          }
+        }
+      }
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Customer feedback and rating.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "accommodationId": { "type": "string" },
+        "rating": { "type": "number" },
+        "comment": { "type": "string" },
+        "userName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["accommodationId", "rating", "comment", "userId", "userName", "createdAt"]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Users with administrative privileges.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" }
+      }
+    },
+    "LoyaltyProfile": {
+      "title": "Loyalty Profile",
+      "description": "User loyalty points details and milestone history.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "points": { "type": "number" },
+        "tier": { "type": "string", "enum": ["Bronze", "Silver", "Gold"] },
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": { "type": "string" },
+              "amount": { "type": "number" },
+              "description": { "type": "string" },
+              "createdAt": { "type": "string" }
+            }
+          }
+        },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["uid", "points"]
+    }
+  },
+  "firestore": {
+    "accommodations": {
+      "schema": "Accommodation",
+      "description": "Catalog of all stays."
+    },
+    "bookings": {
+      "schema": "Booking",
+      "description": "User reservations."
+    },
+    "reviews": {
+      "schema": "Review",
+      "description": "Public reviews for stays."
+    },
+    "admins": {
+      "schema": "Admin",
+      "description": "List of admin UIDs."
+    },
+    "loyalty_profiles": {
+      "schema": "LoyaltyProfile",
+      "description": "Guest loyalty points and historical ledger."
+    }
+  }
+}

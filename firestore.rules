@@ -1,0 +1,137 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints ---
+
+    function isValidAccommodation(data) {
+      return data.keys().hasAll(['type', 'title', 'price', 'capacity']) &&
+             data.type in ['yurt', 'a-frame', 'tapchan', 'bathhouse'] &&
+             data.price is number && data.price > 0 &&
+             data.capacity is number && data.capacity > 0 &&
+             data.title is map &&
+             data.description is map &&
+             (!('amenities' in data) || (data.amenities is list && data.amenities.size() <= 50)) &&
+             (!('images' in data) || (data.images is list && data.images.size() <= 20));
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll(['accommodationId', 'checkIn', 'checkOut', 'totalPrice', 'status']) &&
+             data.accommodationId is string &&
+             data.checkIn is timestamp &&
+             data.checkOut is timestamp &&
+             data.checkIn < data.checkOut &&
+             data.totalPrice is number && data.totalPrice >= 0 &&
+             data.status in ['pending', 'confirmed', 'cancelled', 'paid'] &&
+             (!('guests' in data) || (data.guests is number && data.guests > 0)) &&
+             (!('userId' in data) || (data.userId == request.auth.uid));
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['accommodationId', 'rating', 'comment', 'userId', 'userName', 'createdAt']) &&
+             data.keys().size() == 6 &&
+             data.accommodationId is string && data.accommodationId.size() <= 128 &&
+             data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+             data.comment is string && data.comment.size() <= 1000 &&
+             data.userName is string && data.userName.size() <= 100 &&
+             data.userId == request.auth.uid &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidLoyaltyProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'points']) &&
+             data.uid == uid &&
+             data.points is number && data.points >= 0 &&
+             (!('tier' in data) || (data.tier is string && data.tier in ['Bronze', 'Silver', 'Gold'])) &&
+             (!('history' in data) || (data.history is list && data.history.size() <= 200));
+    }
+
+    // --- Collections ---
+
+    match /admins/{adminId} {
+      allow read: if isSignedIn();
+      allow write: if false; // Managed manually for security
+    }
+
+    match /accommodations/{accommodationId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidAccommodation(incoming());
+      allow update: if isAdmin() && isValidAccommodation(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /bookings/{bookingId} {
+      // Allow public listing for availability checks
+      allow list: if true;
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      
+      allow create: if isVerified() && isValidBooking(incoming()) && (
+        incoming().userId == request.auth.uid
+      );
+      
+      allow update: if isSignedIn() && (
+        isAdmin() || (
+          isOwner(existing().userId) && 
+          isValidBooking(incoming()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status']) &&
+          (existing().status != 'confirmed' || incoming().status == 'cancelled')
+        )
+      );
+      
+      allow delete: if isAdmin();
+
+      match /private/{detailId} {
+        allow read: if isSignedIn() && (get(/databases/$(database)/documents/bookings/$(bookingId)).data.userId == request.auth.uid || isAdmin());
+        allow create: if isSignedIn() && get(/databases/$(database)/documents/bookings/$(bookingId)).data.userId == request.auth.uid;
+      }
+    }
+
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isVerified() && isValidReview(incoming());
+      allow update: if isOwner(existing().userId) && isValidReview(incoming()) && 
+                    incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment']);
+      allow delete: if isOwner(existing().userId) || isAdmin();
+    }
+
+    match /loyalty_profiles/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isVerified() && isOwner(uid) && isValidLoyaltyProfile(incoming(), uid);
+      allow update: if isOwner(uid) && isValidLoyaltyProfile(incoming(), uid);
+      allow delete: if isAdmin();
+    }
+  }
+}
